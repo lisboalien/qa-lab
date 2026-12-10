@@ -1,4 +1,4 @@
-import { expect, type Locator, type Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { ROUTES } from '../data/routes';
 import { TEXTS } from '../data/texts';
 
@@ -21,7 +21,7 @@ export class ProductsPage {
 
   /** The first list must be on screen before a search: if it arrives late, the app overwrites the results. */
   async waitForProducts() {
-    await expect(this.productNames).not.toHaveCount(0);
+    await this.productNames.first().waitFor(); // any product will do
   }
 
   async search(term: string) {

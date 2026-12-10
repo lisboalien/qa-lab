@@ -12,4 +12,7 @@ export const validMessage: ContactMessage = {
 
 export const tooShortMessage: ContactMessage = { message: 'too short' };
 
+/** The fields the API requires, in alphabetical order. */
+export const requiredFields = ['message', 'subject'];
+
 export const serverError = { message: 'Something went wrong' };

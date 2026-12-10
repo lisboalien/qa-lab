@@ -26,6 +26,9 @@ When asked to migrate or review a spec, follow these rules.
 - Page Object Model in both suites. Specs have no selectors or locators, URLs, expected texts or test data:
   - Cypress: `cypress/pages/` (chainable getters + actions), `support/routes.js`, `fixtures/`.
   - Playwright: `pages/` (Locators in the constructor + async actions, injected by `fixtures/test.ts`), `data/`.
+- **Only one hard assertion per test**: the outcome in the test's name. Every other check is soft
+  (`expect.soft` in Playwright, `soft(...)` inside `withSoftAssertions` in Cypress). Do not split a test to get there.
+- One behaviour per test; no loops or conditionals in a test body.
 - Assertions live in specs; a page object only waits for its page to be ready.
 - Credentials come from the environment (`cy.env()`, `process.env`). No fallback value in the code.
   Never commit `.env` or `cypress.env.json`; the example files stay empty.

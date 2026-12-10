@@ -14,33 +14,33 @@ test.describe('Login', () => {
   test('signs in with valid credentials', async ({ page, loginPage, accountPage, navBar }) => {
     await loginPage.signIn(customer);
 
-    await expect(page).toHaveURL(ROUTES.account);
+    await expect.soft(page).toHaveURL(ROUTES.account);
+    await expect.soft(navBar.userMenu).toBeVisible();
     await expect(accountPage.title).toHaveText(TEXTS.account.title);
-    await expect(navBar.userMenu).toBeVisible();
   });
 
   test('shows an error for invalid credentials', async ({ page, loginPage }) => {
     await loginPage.signIn(unknownUser);
 
     await expect(loginPage.error).toContainText(TEXTS.login.invalidCredentials);
-    await expect(page).toHaveURL(ROUTES.login);
+    await expect.soft(page).toHaveURL(ROUTES.login);
   });
 
   test('validates required fields', async ({ loginPage }) => {
     await loginPage.submit();
 
+    await expect.soft(loginPage.passwordError).toHaveText(TEXTS.login.passwordRequired);
     await expect(loginPage.emailError).toHaveText(TEXTS.login.emailRequired);
-    await expect(loginPage.passwordError).toHaveText(TEXTS.login.passwordRequired);
   });
 
   test('logs out', async ({ page, loginPage, accountPage, navBar }) => {
     // Logs in through the UI on purpose: logging out revokes the token on the server,
     // so it must not be the shared one saved by auth.setup.ts.
     await loginPage.signIn(customer);
-    await expect(page).toHaveURL(ROUTES.account);
+    await page.waitForURL(ROUTES.account);
 
     await navBar.signOut();
-    await expect(page).toHaveURL(ROUTES.login);
+    await expect.soft(page).toHaveURL(ROUTES.login);
 
     await accountPage.goto();
     await expect(page).toHaveURL(ROUTES.login);

@@ -3,6 +3,7 @@ import navBar from '../pages/components/NavBar';
 import productPage from '../pages/ProductPage';
 import productsPage from '../pages/ProductsPage';
 import { API } from '../support/routes';
+import { withSoftAssertions } from '../support/softAssertions';
 import contact from '../fixtures/contact.json';
 import products from '../fixtures/products.json';
 import texts from '../fixtures/texts.json';
@@ -20,11 +21,12 @@ describe('Shop', () => {
     contactPage.fillForm(contact.valid);
     contactPage.send();
 
-    cy.wait('@sendMessage').then(({ request, response }) => {
-      expect(request.body.message).to.eq(contact.valid.message);
-      expect(response.statusCode).to.eq(200);
+    withSoftAssertions((soft) => {
+      cy.wait('@sendMessage')
+        .should(soft(({ request }) => expect(request.body.message).to.eq(contact.valid.message)))
+        .should(soft(({ response }) => expect(response.statusCode).to.eq(200)));
+      contactPage.banner(texts.contact.sent).should('be.visible');
     });
-    contactPage.banner(texts.contact.sent).should('be.visible');
   });
 
   it('validates the contact form', () => {
@@ -34,9 +36,11 @@ describe('Shop', () => {
     contactPage.fillForm(contact.tooShort);
     contactPage.send();
 
-    contactPage.subjectError.should('contain', texts.contact.subjectRequired);
-    contactPage.messageError.should('contain', texts.contact.messageTooShort);
-    cy.get('@sendMessage.all').should('have.length', 0);
+    withSoftAssertions((soft) => {
+      contactPage.messageError.should(soft('contain', texts.contact.messageTooShort));
+      contactPage.subjectError.should('contain', texts.contact.subjectRequired);
+      cy.get('@sendMessage.all').should(soft('have.length', 0));
+    });
   });
 
   it('shows an error when the server fails', () => {
@@ -47,15 +51,18 @@ describe('Shop', () => {
     contactPage.send();
 
     cy.wait('@sendMessage');
-    contactPage.banner(contact.serverError.message).should('be.visible');
-    contactPage.banner(texts.contact.sent).should('not.exist');
+    withSoftAssertions((soft) => {
+      contactPage.banner(contact.serverError.message).should('be.visible');
+      contactPage.banner(texts.contact.sent).should(soft('not.exist'));
+    });
   });
 
   it('searches for a product by name', () => {
     productsPage.visit();
     productsPage.search(products.search.term);
 
-    productsPage.productNames.should('have.length', 1).and('contain', products.search.result);
+    // text() joins the names of all the products, so this also proves that only one is left.
+    productsPage.productNames.invoke('text').invoke('trim').should('eq', products.search.result);
   });
 
   it('adds a product to the cart', () => {
@@ -63,15 +70,16 @@ describe('Shop', () => {
     productsPage.visit();
 
     productsPage.openProduct(products.cart.name);
-    productPage.increaseQuantityTo(products.cart.quantity);
+    productPage.setQuantity(products.cart.quantity);
     productPage.addToCart();
 
-    cy.wait('@addToCart').then(({ request, response }) => {
-      expect(request.body.quantity).to.eq(products.cart.quantity);
-      expect(response.statusCode).to.eq(200);
+    withSoftAssertions((soft) => {
+      cy.wait('@addToCart')
+        .should(soft(({ request }) => expect(request.body.quantity).to.eq(products.cart.quantity)))
+        .should(soft(({ response }) => expect(response.statusCode).to.eq(200)));
+      productPage.toast.should(soft('contain', texts.products.addedToCart));
+      navBar.cartQuantity.should('have.text', String(products.cart.quantity));
     });
-    productPage.toast.should('contain', texts.products.addedToCart);
-    navBar.cartQuantity.should('have.text', String(products.cart.quantity));
 
     // Clean up: the URL of the intercepted request is the URL of the cart.
     // If a check above fails, the cart stays: it is anonymous and affects no other test.
@@ -84,7 +92,9 @@ describe('Shop', () => {
     productsPage.visit();
 
     cy.wait('@listProducts');
-    productsPage.emptyState.should('be.visible').and('contain', texts.products.none);
-    productsPage.productNames.should('not.exist');
+    withSoftAssertions((soft) => {
+      productsPage.emptyState.should('contain', texts.products.none);
+      productsPage.productNames.should(soft('not.exist'));
+    });
   });
 });

@@ -39,6 +39,7 @@ If no path or more than one path is given, ask which spec to convert first.
 ## Done when
 
 - Test names match the Cypress spec
+- Only one hard assertion per test; the others are `expect.soft`
 - No `waitForTimeout` and no CSS selectors for `data-test`
 - Type check, lint and `--repeat-each=3` pass
 - `playwright-reviewer` reports no blockers and no majors

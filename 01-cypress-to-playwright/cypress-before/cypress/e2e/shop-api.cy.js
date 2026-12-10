@@ -1,22 +1,26 @@
 import { API } from '../support/routes';
+import { withSoftAssertions } from '../support/softAssertions';
+import contact from '../fixtures/contact.json';
 import products from '../fixtures/products.json';
 import texts from '../fixtures/texts.json';
 
 describe('Shop API', () => {
   it('rejects requests without a token', () => {
-    cy.request({ url: API.me, failOnStatusCode: false }).then(({ status, body }) => {
-      expect(status).to.eq(401);
-      expect(body.message).to.eq(texts.api.unauthorized);
+    withSoftAssertions((soft) => {
+      cy.request({ url: API.me, failOnStatusCode: false })
+        .should(soft(({ body }) => expect(body.message).to.eq(texts.api.unauthorized)))
+        .its('status')
+        .should('eq', 401);
     });
   });
 
   it('returns the logged-in customer', () => {
     cy.customer().then(({ email }) => {
       cy.apiToken().then((token) => {
-        cy.request({ url: API.me, headers: { Authorization: `Bearer ${token}` } }).then(({ status, body }) => {
-          expect(status).to.eq(200);
-          expect(body.email).to.eq(email);
-        });
+        // cy.request already fails on any status that is not 2xx or 3xx.
+        cy.request({ url: API.me, headers: { Authorization: `Bearer ${token}` } })
+          .its('body.email')
+          .should('eq', email);
       });
     });
   });
@@ -24,20 +28,22 @@ describe('Shop API', () => {
   it('searches products', () => {
     const { term } = products.apiSearch;
 
-    cy.request({ url: API.productSearch, qs: { q: term } }).then(({ status, body }) => {
-      expect(status).to.eq(200);
-      expect(body.data).to.have.length.greaterThan(0);
-      body.data.forEach((product) => {
-        expect(product.name.toLowerCase()).to.contain(term);
-        expect(product.price).to.be.a('number');
-      });
+    withSoftAssertions((soft) => {
+      cy.request({ url: API.productSearch, qs: { q: term } })
+        .its('body.data')
+        .should(soft((found) => expect(found).to.not.be.empty))
+        .should(soft((found) => expect(found.filter(({ price }) => typeof price !== 'number')).to.be.empty))
+        .then((found) => found.map(({ name }) => name.toLowerCase()).filter((name) => !name.includes(term)))
+        .should('be.empty'); // no product that does not match
     });
   });
 
   it('returns validation errors', () => {
-    cy.request({ method: 'POST', url: API.messages, body: {}, failOnStatusCode: false }).then(({ status, body }) => {
-      expect(status).to.eq(422);
-      expect(body).to.have.all.keys('subject', 'message');
+    withSoftAssertions((soft) => {
+      cy.request({ method: 'POST', url: API.messages, body: {}, failOnStatusCode: false })
+        .should(soft(({ status }) => expect(status).to.eq(422)))
+        .its('body')
+        .should('have.all.keys', contact.requiredFields);
     });
   });
 });

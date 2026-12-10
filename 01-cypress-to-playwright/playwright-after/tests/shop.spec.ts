@@ -22,8 +22,8 @@ test.describe('Shop', () => {
     await contactPage.send();
     const response = await sendResponse;
 
-    expect(response.status()).toBe(200);
-    expect(response.request().postDataJSON()).toMatchObject({ message: validMessage.message });
+    expect.soft(response.status()).toBe(200);
+    expect.soft(response.request().postDataJSON()).toMatchObject({ message: validMessage.message });
     await expect(contactPage.banner(TEXTS.contact.sent)).toBeVisible();
   });
 
@@ -37,9 +37,9 @@ test.describe('Shop', () => {
     await contactPage.fillForm(tooShortMessage);
     await contactPage.send();
 
+    await expect.soft(contactPage.messageError).toHaveText(TEXTS.contact.messageTooShort);
     await expect(contactPage.subjectError).toHaveText(TEXTS.contact.subjectRequired);
-    await expect(contactPage.messageError).toHaveText(TEXTS.contact.messageTooShort);
-    expect(sent).toEqual([]);
+    expect.soft(sent).toEqual([]);
   });
 
   test('shows an error when the server fails', async ({ page, contactPage }) => {
@@ -52,7 +52,7 @@ test.describe('Shop', () => {
     await contactPage.send();
 
     await expect(contactPage.banner(serverError.message)).toBeVisible();
-    await expect(contactPage.banner(TEXTS.contact.sent)).toBeHidden();
+    await expect.soft(contactPage.banner(TEXTS.contact.sent)).toBeHidden();
   });
 
   test('searches for a product by name', async ({ productsPage }) => {
@@ -67,7 +67,7 @@ test.describe('Shop', () => {
     deleteCartsAfterTest();
     await productsPage.goto();
     await productsPage.openProduct(cartItem.name);
-    await productPage.increaseQuantityTo(cartItem.quantity);
+    await productPage.setQuantity(cartItem.quantity);
 
     const addResponse = page.waitForResponse(
       (res) => res.url().startsWith(cartsUrl) && res.request().method() === 'POST'
@@ -75,9 +75,9 @@ test.describe('Shop', () => {
     await productPage.addToCart();
     const response = await addResponse;
 
-    expect(response.status()).toBe(200);
-    expect(response.request().postDataJSON()).toMatchObject({ quantity: cartItem.quantity });
-    await expect(productPage.toast).toContainText(TEXTS.products.addedToCart);
+    expect.soft(response.status()).toBe(200);
+    expect.soft(response.request().postDataJSON()).toMatchObject({ quantity: cartItem.quantity });
+    await expect.soft(productPage.toast).toContainText(TEXTS.products.addedToCart);
     await expect(navBar.cartQuantity).toHaveText(String(cartItem.quantity));
   });
 
@@ -89,6 +89,6 @@ test.describe('Shop', () => {
     await productsPage.goto();
 
     await expect(productsPage.emptyState).toBeVisible();
-    await expect(productsPage.productNames).toHaveCount(0);
+    await expect.soft(productsPage.productNames).toHaveCount(0);
   });
 });

@@ -100,6 +100,7 @@ setup. Here the page objects only hold selectors and user actions; login and dat
 | `failOnStatusCode: false` | nothing: Playwright never throws on status codes |
 | `cy.intercept(url, stub)` | `page.route(url, route => route.fulfill(...))` |
 | `cy.intercept(url).as('x')` + `cy.wait('@x')` | `const p = page.waitForResponse(...)` before the action, then `await p` |
+| a soft assertion: `.should(soft('be.visible'))` (our helper) | `await expect.soft(locator).toBeVisible()` (built in) |
 | `cy.wait(<ms>)`, if you find one | delete it; assert on what you were waiting for |
 | `Cypress.Commands.add` | fixtures (`test.extend`) or plain helper functions |
 | `Cypress.expose('apiUrl')` | a typed constant: `import { API_URL } from '../data/routes'` |
@@ -152,9 +153,11 @@ it('signs in with valid credentials', () => {
   loginPage.visit();
   cy.customer().then((customer) => loginPage.signIn(customer));
 
-  cy.location('pathname').should('eq', ROUTES.account);
-  accountPage.title.should('have.text', texts.account.title);
-  navBar.userMenu.should('be.visible');
+  withSoftAssertions((soft) => {
+    cy.location('pathname').should(soft('eq', ROUTES.account));
+    navBar.userMenu.should(soft('be.visible'));
+    accountPage.title.should('have.text', texts.account.title);
+  });
 });
 ```
 
@@ -163,9 +166,9 @@ it('signs in with valid credentials', () => {
 test('signs in with valid credentials', async ({ page, loginPage, accountPage, navBar }) => {
   await loginPage.signIn(customer);
 
-  await expect(page).toHaveURL(ROUTES.account);
+  await expect.soft(page).toHaveURL(ROUTES.account);
+  await expect.soft(navBar.userMenu).toBeVisible();
   await expect(accountPage.title).toHaveText(TEXTS.account.title);
-  await expect(navBar.userMenu).toBeVisible();
 });
 ```
 
@@ -177,10 +180,9 @@ cy.intercept('POST', API.cartItems).as('addToCart');
 // ...open the product...
 productPage.addToCart();
 
-cy.wait('@addToCart').then(({ request, response }) => {
-  expect(request.body.quantity).to.eq(products.cart.quantity);
-  expect(response.statusCode).to.eq(200);
-});
+cy.wait('@addToCart') // inside withSoftAssertions((soft) => { ... })
+  .should(soft(({ request }) => expect(request.body.quantity).to.eq(products.cart.quantity)))
+  .should(soft(({ response }) => expect(response.statusCode).to.eq(200)));
 ```
 
 ```ts
@@ -191,8 +193,8 @@ const addResponse = page.waitForResponse(
 await productPage.addToCart();
 const response = await addResponse;
 
-expect(response.status()).toBe(200);
-expect(response.request().postDataJSON()).toMatchObject({ quantity: cartItem.quantity });
+expect.soft(response.status()).toBe(200);
+expect.soft(response.request().postDataJSON()).toMatchObject({ quantity: cartItem.quantity });
 ```
 
 ### `cy.session` becomes a saved state
@@ -296,7 +298,42 @@ Run it from this folder with Claude Code:
 
 ---
 
-## 8. Review gates: reviewer agents
+## 8. General test-automation practices
+
+Some rules belong to neither tool. The reviewer agents check them too, each with its source.
+
+| Rule | Source |
+|---|---|
+| **Only one hard assertion per test** | team rule, from [xUnit Test Patterns: Verify One Condition per Test](http://xunitpatterns.com/Principles%20of%20Test%20Automation.html) |
+| One behaviour per test | [Google Testing Blog](https://testing.googleblog.com/2014/04/testing-on-toilet-test-behaviors-not.html) |
+| Arrange, Act, Assert | [The Practical Test Pyramid](https://martinfowler.com/articles/practical-test-pyramid.html) |
+| Isolated and deterministic, no sleeps | [Fowler on non-determinism](https://martinfowler.com/articles/nonDeterminism.html), [Google on flaky tests](https://testing.googleblog.com/2016/05/flaky-tests-at-google-and-how-we.html) |
+| No logic in tests | [Google Testing Blog](https://testing.googleblog.com/2014/07/testing-on-toilet-dont-put-logic-in.html) |
+| No assertions in page objects | [Selenium](https://www.selenium.dev/documentation/test_practices/encouraged/page_object_models/), [Fowler](https://martinfowler.com/bliki/PageObject.html) |
+| DAMP over DRY, descriptive names | [Google Testing Blog](https://testing.googleblog.com/2019/12/testing-on-toilet-tests-too-dry-make.html), [Software Engineering at Google](https://abseil.io/resources/swe-book/html/ch12.html) |
+| Set state up through the API | [Cypress](https://docs.cypress.io/app/core-concepts/best-practices) |
+| Test what a user sees | [Playwright](https://playwright.dev/docs/best-practices) |
+
+### One hard assertion per test
+
+The hard assertion is the outcome in the test's name. Every other check is soft: it fails the test too, but lets it
+go on, so one run shows everything that is wrong.
+
+- **Playwright** has this built in: [`expect.soft`](https://playwright.dev/docs/test-assertions#soft-assertions).
+- **Cypress** does not. The plugin for it (`cypress-soft-assertions`) was last published in 2022 and asks for Cypress 11, so
+  the suite has a small helper, [`withSoftAssertions`](cypress-before/cypress/support/softAssertions.js). A soft check still
+  retries, and all failures are reported together at the end of the block.
+- **Waits are not assertions.** `cy.wait('@alias')`, `waitForResponse` and `waitForURL` only synchronise. A check on a
+  value, such as the URL after login, is an assertion, so it is soft or it is the one hard one.
+
+**The trade-off.** The Cypress docs call [tiny tests with a single assertion](https://docs.cypress.io/app/core-concepts/best-practices)
+an anti-pattern in end-to-end tests, because each extra test repeats the setup. The two fit together: keep one behaviour
+and all its checks in one test, with one hard assertion and the rest soft. Nothing was split here: there are still 14 tests.
+A failing soft check costs time, since each one waits for its own timeout.
+
+---
+
+## 9. Review gates: reviewer agents
 
 A green run says the tests pass. It does not say they are good. Two read-only agents check that part:
 
@@ -307,33 +344,42 @@ A green run says the tests pass. It does not say they are good. Two read-only ag
 
 They can only read files, and they get no hint about what to expect. Each finding needs a file, a line, a rule and a
 severity. The [`qa-review`](.claude/skills/qa-review/SKILL.md) skill picks the right one, and work is done only when it
-reports **no blockers and no majors**. What linters can prove (a missing `await`, a hard wait) is left to `npm run lint`.
+reports **no blockers and no majors**. They check the tool's best practices and the [general rules above](#8-general-test-automation-practices). What linters can prove (a missing `await`, a hard wait) is left to `npm run lint`.
 
-What they found in this project, on the first version (no page objects) and after the rework:
+What they found in this project:
 
-| | First version | After the rework |
+| Round | Cypress | Playwright |
 |---|---|---|
-| Cypress | changes requested: 2 blockers, 3 majors, 2 minors | approved: 0 blockers, 0 majors, 2 minors |
-| Playwright | changes requested: 0 blockers, 3 majors | approved: 0 blockers, 0 majors, 1 minor |
+| 1. First version, no page objects | 2 blockers, 3 majors, 2 minors | 3 majors |
+| 2. After the page object rework | approved, 2 minors | approved, 1 minor |
+| 3. Same code, with the general rules added | 2 majors, 1 minor | 3 majors, 1 minor |
+| 4. After fixing round 3 | 1 major, 1 minor | approved, 1 minor |
+| 5. After fixing round 4 | approved, 1 minor | (not needed) |
 
-- **Cypress, first version.** Blockers: a fixed `cy.wait(2000)` and a token shared between tests through a `let`.
+- **Round 1, Cypress.** Blockers: a fixed `cy.wait(2000)` and a token shared between tests through a `let`.
   Majors: selectors in specs, CSS class selectors, literal routes, texts and data. Minors: `this.users` aliases, data left behind.
-- **Playwright, first version.** Majors: locators in specs, no page object fixtures, literal routes, texts and data.
-- **After the rework.** Minors: cart cleanup skipped when the Cypress test fails, an assertion inside a page object,
+- **Round 1, Playwright.** Majors: locators in specs, no page object fixtures, literal routes, texts and data.
+- **Round 2.** Minors: cart cleanup skipped when the Cypress test fails, an assertion inside a page object,
   and a test called "wrong password" that really used an unknown user. The name was fixed; the other two are now explained in comments.
+- **Round 3.** The same code stopped passing when the bar moved: nearly every test had two to four hard assertions, and one
+  test ran assertions in a loop.
+- **Round 4.** The best find: our own Cypress helper was wrong. Cypress does not retry a `.should()` that follows `cy.wait()`
+  or `cy.request()`, so those "soft" checks were stopping the test. No test failed because of it; only reading the code showed it.
+- **Round 5.** The open minor suggests more descriptive test names. They stay the same so the two suites are easy to compare.
 
-Both versions were reviewed by subagents that were told to follow these agent files. A reviewer agent is a second
+Every round was run by subagents that were told to follow these agent files. A reviewer agent is a second
 opinion, not a substitute for the person who approves the change.
 
 ---
 
-## 9. Definition of done for each spec
+## 10. Definition of done for each spec
 
 - [ ] Same test names as the Cypress spec
 - [ ] No `waitForTimeout`, no CSS selectors for `data-test`
 - [ ] No locators, URLs, expected texts or test data in the spec
 - [ ] `npm run typecheck` and `npm run lint` pass
 - [ ] `npx playwright test <spec> --repeat-each=3` passes with parallel workers
+- [ ] Only one hard assertion per test
 - [ ] The reviewer agent reports no blockers and no majors
 - [ ] Each intentional behaviour change is written in the PR
 - [ ] A human read the diff against the original intent, not just the green run

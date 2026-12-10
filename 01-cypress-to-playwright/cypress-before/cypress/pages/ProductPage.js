@@ -1,8 +1,4 @@
 class ProductPage {
-  get increaseQuantityButton() {
-    return cy.getByDataTest('increase-quantity');
-  }
-
   get quantityInput() {
     return cy.getByDataTest('quantity');
   }
@@ -16,10 +12,8 @@ class ProductPage {
     return cy.getByRole('alert');
   }
 
-  increaseQuantityTo(quantity) {
-    Cypress._.times(quantity - 1, () => this.increaseQuantityButton.click());
-    // Wait for the clicks to take effect before the caller adds to the cart.
-    this.quantityInput.should('have.value', String(quantity));
+  setQuantity(quantity) {
+    this.quantityInput.type(`{selectall}${quantity}`);
   }
 
   addToCart() {
