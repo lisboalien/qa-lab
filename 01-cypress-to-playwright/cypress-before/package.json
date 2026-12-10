@@ -1,0 +1,16 @@
+{
+  "name": "toolshop-cypress-before",
+  "private": true,
+  "description": "The original Cypress suite (the 'before' side of the migration)",
+  "scripts": {
+    "cy:open": "cypress open",
+    "test": "cypress run",
+    "lint": "eslint ."
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "cypress": "^16.5.1",
+    "eslint": "^10.16.0",
+    "eslint-plugin-cypress": "^7.2.1"
+  }
+}

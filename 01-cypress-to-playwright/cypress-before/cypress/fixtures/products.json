@@ -1,0 +1,5 @@
+{
+  "search": { "term": "thor hammer", "result": "Thor Hammer" },
+  "apiSearch": { "term": "hammer" },
+  "cart": { "name": "Combination Pliers", "quantity": 2 }
+}

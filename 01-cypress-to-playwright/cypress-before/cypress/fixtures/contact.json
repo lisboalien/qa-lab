@@ -1,0 +1,8 @@
+{
+  "valid": {
+    "subject": "Warranty",
+    "message": "This message was sent by an automated test run, please ignore it. Thank you."
+  },
+  "tooShort": { "message": "too short" },
+  "serverError": { "message": "Something went wrong" }
+}

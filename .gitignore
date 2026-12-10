@@ -1,0 +1,9 @@
+node_modules/
+.DS_Store
+test-results/
+playwright-report/
+.auth/
+.env
+cypress.env.json
+cypress/screenshots/
+cypress/videos/
