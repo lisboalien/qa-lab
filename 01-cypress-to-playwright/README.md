@@ -57,7 +57,7 @@ its database appears to be rebuilt and logins can fail. Each full run sends one 
 | Selectors | `data-test` | roles and labels first, `data-test` as fallback |
 | Login | `cy.session` in a command | one setup project, `storageState` shared by all workers |
 | Cart cleanup | in an `afterEach` hook | in a fixture |
-| Parallel | no (spec by spec) | yes, `fullyParallel` with 4 workers |
+| Parallel on one machine | not built in: specs run one by one ([parallel runs](https://docs.cypress.io/cloud/features/smart-orchestration/parallelization) need Cypress Cloud or a plugin) | yes, `fullyParallel` with 4 workers |
 | Lint | `eslint-plugin-cypress` | `typescript-eslint` + `eslint-plugin-playwright` |
 
 Times come from a live public site, so they vary. Most of the difference is the 4 workers.
