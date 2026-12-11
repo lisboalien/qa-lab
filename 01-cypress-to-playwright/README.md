@@ -8,6 +8,7 @@ shop by Testsmith with a [documented REST API](https://api.practicesoftwaretesti
 |---|---|
 | [`cypress-before/`](cypress-before) | The original Cypress suite: Page Objects, `cy.session`, fixtures, intercepts, API tests |
 | [`playwright-after/`](playwright-after) | The same 14 tests in Playwright + TypeScript: Page Objects, setup project, fixtures, parallel |
+| [`PARITY.md`](PARITY.md) | **Same test, two tools**: project structures and code side by side |
 | [`MIGRATION_GUIDE.md`](MIGRATION_GUIDE.md) | Step by step: inventory, foundation, concept map, pitfalls, where AI helps |
 | [`CLAUDE.md`](CLAUDE.md) + [`.claude/skills/`](.claude/skills) | The rules, the migration skill and the review gate used with Claude Code |
 | [`.claude/agents/`](.claude/agents) | Two QA reviewer agents, one for Cypress and one for Playwright |
@@ -55,7 +56,7 @@ its database appears to be rebuilt and logins can fail. Each full run sends one 
 | Page Objects | chainable getters, imported by the spec | `Locator` fields, injected by fixtures |
 | Selectors | `data-test` | roles and labels first, `data-test` as fallback |
 | Login | `cy.session` in a command | one setup project, `storageState` shared by all workers |
-| Cart cleanup | at the end of the test | in a fixture, also when the test fails |
+| Cart cleanup | in an `afterEach` hook | in a fixture |
 | Parallel | no (spec by spec) | yes, `fullyParallel` with 4 workers |
 | Lint | `eslint-plugin-cypress` | `typescript-eslint` + `eslint-plugin-playwright` |
 
