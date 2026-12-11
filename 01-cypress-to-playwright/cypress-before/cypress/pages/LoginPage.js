@@ -29,6 +29,11 @@ class LoginPage {
     cy.visit(ROUTES.login);
   }
 
+  // Page-ready check, not a test assertion.
+  waitUntilOpen() {
+    this.submitButton.should('be.visible');
+  }
+
   signIn({ email, password }) {
     this.emailInput.type(email);
     this.passwordInput.type(password, { log: false });

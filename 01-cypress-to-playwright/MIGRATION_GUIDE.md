@@ -149,8 +149,11 @@ export class LoginPage {
 
 ```js
 // Cypress
-it('signs in with valid credentials', () => {
+beforeEach(() => {
   loginPage.visit();
+});
+
+it('signs in with valid credentials', () => {
   cy.customer().then((customer) => loginPage.signIn(customer));
 
   withSoftAssertions((soft) => {
@@ -162,7 +165,11 @@ it('signs in with valid credentials', () => {
 ```
 
 ```ts
-// Playwright (beforeEach opens the login page)
+// Playwright
+test.beforeEach(async ({ loginPage }) => {
+  await loginPage.goto();
+});
+
 test('signs in with valid credentials', async ({ page, loginPage, accountPage, navBar }) => {
   await loginPage.signIn(customer);
 
@@ -176,13 +183,15 @@ test('signs in with valid credentials', async ({ page, loginPage, accountPage, n
 
 ```js
 // Cypress
+// in beforeEach
 cy.intercept('POST', API.cartItems).as('addToCart');
-// ...open the product...
+// in the test
 productPage.addToCart();
 
 cy.wait('@addToCart') // inside withSoftAssertions((soft) => { ... })
   .should(soft(({ request }) => expect(request.body.quantity).to.eq(products.cart.quantity)))
   .should(soft(({ response }) => expect(response.statusCode).to.eq(200)));
+// ...and the hard assertion on the cart, last
 ```
 
 ```ts
@@ -195,6 +204,7 @@ const response = await addResponse;
 
 expect.soft(response.status()).toBe(200);
 expect.soft(response.request().postDataJSON()).toMatchObject({ quantity: cartItem.quantity });
+// ...and the hard assertion on the cart, last
 ```
 
 ### `cy.session` becomes a saved state
@@ -208,11 +218,12 @@ cy.apiToken().then((token) => {
 ```
 
 ```ts
-// Playwright, in auth.setup.ts: the JWT goes into the state file as localStorage
-const state = {
+// Playwright, in data/session.ts: the JWT goes into the state as localStorage.
+// auth.setup.ts saves it to a file; the logout test makes its own.
+export const signedInState = (token: string) => ({
   cookies: [],
-  origins: [{ origin: baseURL, localStorage: [{ name: 'auth-token', value: access_token }] }],
-};
+  origins: [{ origin: BASE_URL, localStorage: [{ name: 'auth-token', value: token }] }],
+});
 ```
 
 ---
@@ -306,13 +317,48 @@ Some rules belong to neither tool. The reviewer agents check them too, each with
 |---|---|
 | **Only one hard assertion per test** | team rule, from [xUnit Test Patterns: Verify One Condition per Test](http://xunitpatterns.com/Principles%20of%20Test%20Automation.html) |
 | One behaviour per test | [Google Testing Blog](https://testing.googleblog.com/2014/04/testing-on-toilet-test-behaviors-not.html) |
-| Arrange, Act, Assert | [The Practical Test Pyramid](https://martinfowler.com/articles/practical-test-pyramid.html) |
+| **Hard assertion last** | team rule |
+| **Scenario in hooks, action and verification in the test** (Arrange, Act, Assert) | team rule, from [The Practical Test Pyramid](https://martinfowler.com/articles/practical-test-pyramid.html) |
 | Isolated and deterministic, no sleeps | [Fowler on non-determinism](https://martinfowler.com/articles/nonDeterminism.html), [Google on flaky tests](https://testing.googleblog.com/2016/05/flaky-tests-at-google-and-how-we.html) |
 | No logic in tests | [Google Testing Blog](https://testing.googleblog.com/2014/07/testing-on-toilet-dont-put-logic-in.html) |
 | No assertions in page objects | [Selenium](https://www.selenium.dev/documentation/test_practices/encouraged/page_object_models/), [Fowler](https://martinfowler.com/bliki/PageObject.html) |
 | DAMP over DRY, descriptive names | [Google Testing Blog](https://testing.googleblog.com/2019/12/testing-on-toilet-tests-too-dry-make.html), [Software Engineering at Google](https://abseil.io/resources/swe-book/html/ch12.html) |
 | Set state up through the API | [Cypress](https://docs.cypress.io/app/core-concepts/best-practices) |
 | Test what a user sees | [Playwright](https://playwright.dev/docs/best-practices) |
+
+### Test structure: scenario, action, verification
+
+| Part | Also called | Where it goes |
+|---|---|---|
+| Scenario | Arrange, Given | `beforeEach` (or a fixture): log in, open the starting page, stubs, data |
+| Action | Act, When | the test body |
+| Verification | Assert, Then | the test body: soft checks first, **the hard assertion last** |
+
+```ts
+test.describe('on the products page', () => {
+  test.beforeEach(async ({ productsPage }) => {
+    await productsPage.goto(); // scenario
+  });
+
+  test('searches for a product by name', async ({ productsPage }) => {
+    await productsPage.search(search.term); // action
+
+    await expect(productsPage.productNames).toHaveText([search.result]); // verification
+  });
+});
+```
+
+- **The last line is the test's name.** To know what a test proves, read its name and its last line.
+- **One `describe` per scenario.** Tests that start from different places go in different blocks, so a hook never
+  prepares something its tests do not need.
+- **`beforeEach`, hardly ever `beforeAll`.** `beforeAll` shares state between tests, and in Playwright it runs once per
+  worker and has no `page`.
+- **Fixtures arrange too.** In Playwright, whatever several files need (page objects, the API client, cart cleanup) is a
+  [fixture](https://playwright.dev/docs/test-fixtures); `beforeEach` is for the scenario of one block.
+- **When opening the page is the behaviour** ("shows the empty state"), it is the action and stays in the test.
+
+**The trade-off.** A test's scenario is now some lines above it, which costs a little DAMP: you read two places. Blocks named
+after the scenario ("on a product page") keep that cheap.
 
 ### One hard assertion per test
 
@@ -355,6 +401,9 @@ What they found in this project:
 | 3. Same code, with the general rules added | 2 majors, 1 minor | 3 majors, 1 minor |
 | 4. After fixing round 3 | 1 major, 1 minor | approved, 1 minor |
 | 5. After fixing round 4 | approved, 1 minor | (not needed) |
+| 6. Same code, with the structure rules added | 2 majors | 2 majors |
+| 7. After fixing round 6 | 1 blocker | 1 blocker, 1 major |
+| 8. After fixing round 7 | approved, 1 minor | approved, 2 minors |
 
 - **Round 1, Cypress.** Blockers: a fixed `cy.wait(2000)` and a token shared between tests through a `let`.
   Majors: selectors in specs, CSS class selectors, literal routes, texts and data. Minors: `this.users` aliases, data left behind.
@@ -366,6 +415,12 @@ What they found in this project:
 - **Round 4.** The best find: our own Cypress helper was wrong. Cypress does not retry a `.should()` that follows `cy.wait()`
   or `cy.request()`, so those "soft" checks were stopping the test. No test failed because of it; only reading the code showed it.
 - **Round 5.** The open minor suggests more descriptive test names. They stay the same so the two suites are easy to compare.
+- **Round 6.** Again the same code, with a higher bar: scenarios were built inside the tests, and some soft checks came after
+  the hard one. (The Cypress reviewer also listed a blocker, a missing `.gitignore` entry. We rejected it: the entry is in the
+  `.gitignore` at the root of the repository, which the reviewer could not see.)
+- **Round 7.** While restructuring, we added a check that could pass before the app reacted. Both reviewers caught it, and we
+  removed it. The logout test now gets its session through the API instead of the login form.
+- **Round 8.** Two of the three minors were fixed. The other one is about a test name again.
 
 Every round was run by subagents that were told to follow these agent files. A reviewer agent is a second
 opinion, not a substitute for the person who approves the change.
@@ -379,7 +434,8 @@ opinion, not a substitute for the person who approves the change.
 - [ ] No locators, URLs, expected texts or test data in the spec
 - [ ] `npm run typecheck` and `npm run lint` pass
 - [ ] `npx playwright test <spec> --repeat-each=3` passes with parallel workers
-- [ ] Only one hard assertion per test
+- [ ] Only one hard assertion per test, always last
+- [ ] Scenario in `beforeEach` or a fixture; only action and verification in the test
 - [ ] The reviewer agent reports no blockers and no majors
 - [ ] Each intentional behaviour change is written in the PR
 - [ ] A human read the diff against the original intent, not just the green run

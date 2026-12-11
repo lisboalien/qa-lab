@@ -24,6 +24,10 @@ export class LoginPage {
     await this.page.goto(ROUTES.login);
   }
 
+  async waitUntilOpen() {
+    await this.submitButton.waitFor();
+  }
+
   async signIn({ email, password }: Credentials) {
     await this.emailInput.fill(email);
     await this.passwordInput.fill(password);

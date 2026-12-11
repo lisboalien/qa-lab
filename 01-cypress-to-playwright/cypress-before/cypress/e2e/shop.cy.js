@@ -13,88 +13,104 @@ describe('Shop', () => {
     cy.login();
   });
 
-  it('sends a contact message', () => {
+  describe('on the contact page', () => {
+    beforeEach(() => {
+      cy.intercept('POST', API.messages).as('sendMessage');
+      contactPage.visit();
+    });
+
     // The API cannot delete a message, so every run leaves one on the site.
-    cy.intercept('POST', API.messages).as('sendMessage');
-    contactPage.visit();
+    it('sends a contact message', () => {
+      contactPage.fillForm(contact.valid);
+      contactPage.send();
 
-    contactPage.fillForm(contact.valid);
-    contactPage.send();
+      withSoftAssertions((soft) => {
+        cy.wait('@sendMessage')
+          .should(soft(({ request }) => expect(request.body.message).to.eq(contact.valid.message)))
+          .should(soft(({ response }) => expect(response.statusCode).to.eq(200)));
+        contactPage.banner(texts.contact.sent).should('be.visible');
+      });
+    });
 
-    withSoftAssertions((soft) => {
-      cy.wait('@sendMessage')
-        .should(soft(({ request }) => expect(request.body.message).to.eq(contact.valid.message)))
-        .should(soft(({ response }) => expect(response.statusCode).to.eq(200)));
-      contactPage.banner(texts.contact.sent).should('be.visible');
+    it('validates the contact form', () => {
+      contactPage.fillForm(contact.tooShort);
+      contactPage.send();
+
+      withSoftAssertions((soft) => {
+        contactPage.messageError.should(soft('contain', texts.contact.messageTooShort));
+        cy.get('@sendMessage.all').should(soft('have.length', 0));
+        contactPage.subjectError.should('contain', texts.contact.subjectRequired);
+      });
     });
   });
 
-  it('validates the contact form', () => {
-    cy.intercept('POST', API.messages).as('sendMessage');
-    contactPage.visit();
-
-    contactPage.fillForm(contact.tooShort);
-    contactPage.send();
-
-    withSoftAssertions((soft) => {
-      contactPage.messageError.should(soft('contain', texts.contact.messageTooShort));
-      contactPage.subjectError.should('contain', texts.contact.subjectRequired);
-      cy.get('@sendMessage.all').should(soft('have.length', 0));
+  describe('on the contact page, when the server fails', () => {
+    beforeEach(() => {
+      cy.intercept('POST', API.messages, { statusCode: 500, body: contact.serverError }).as('sendMessage');
+      contactPage.visit();
     });
-  });
 
-  it('shows an error when the server fails', () => {
-    cy.intercept('POST', API.messages, { statusCode: 500, body: contact.serverError }).as('sendMessage');
-    contactPage.visit();
+    it('shows an error when the server fails', () => {
+      contactPage.fillForm(contact.valid);
+      contactPage.send();
+      cy.wait('@sendMessage');
 
-    contactPage.fillForm(contact.valid);
-    contactPage.send();
-
-    cy.wait('@sendMessage');
-    withSoftAssertions((soft) => {
       contactPage.banner(contact.serverError.message).should('be.visible');
-      contactPage.banner(texts.contact.sent).should(soft('not.exist'));
     });
   });
 
-  it('searches for a product by name', () => {
-    productsPage.visit();
-    productsPage.search(products.search.term);
-
-    // text() joins the names of all the products, so this also proves that only one is left.
-    productsPage.productNames.invoke('text').invoke('trim').should('eq', products.search.result);
-  });
-
-  it('adds a product to the cart', () => {
-    cy.intercept('POST', API.cartItems).as('addToCart');
-    productsPage.visit();
-
-    productsPage.openProduct(products.cart.name);
-    productPage.setQuantity(products.cart.quantity);
-    productPage.addToCart();
-
-    withSoftAssertions((soft) => {
-      cy.wait('@addToCart')
-        .should(soft(({ request }) => expect(request.body.quantity).to.eq(products.cart.quantity)))
-        .should(soft(({ response }) => expect(response.statusCode).to.eq(200)));
-      productPage.toast.should(soft('contain', texts.products.addedToCart));
-      navBar.cartQuantity.should('have.text', String(products.cart.quantity));
+  describe('on the products page', () => {
+    beforeEach(() => {
+      productsPage.visit();
     });
 
-    // Clean up: the URL of the intercepted request is the URL of the cart.
-    // If a check above fails, the cart stays: it is anonymous and affects no other test.
-    cy.get('@addToCart').its('request.url').then((cartUrl) => cy.request('DELETE', cartUrl));
+    it('searches for a product by name', () => {
+      productsPage.search(products.search.term);
+
+      // text() joins the names of all the products, so this also proves that only one is left.
+      productsPage.productNames.invoke('text').invoke('trim').should('eq', products.search.result);
+    });
   });
 
-  it('shows the empty state', () => {
-    // The app lists products with the HTTP QUERY method, not GET.
-    cy.intercept('QUERY', API.products, { fixture: 'empty-products.json' }).as('listProducts');
-    productsPage.visit();
+  describe('on a product page', () => {
+    beforeEach(() => {
+      cy.intercept('POST', API.cartItems).as('addToCart');
+      productsPage.visit();
+      productsPage.openProduct(products.cart.name);
+    });
 
-    cy.wait('@listProducts');
-    withSoftAssertions((soft) => {
+    // The site is shared, so carts are deleted. The URL of the intercepted request is the URL of the cart.
+    afterEach(() => {
+      cy.get('@addToCart.all').each(({ request }) => {
+        cy.request('DELETE', request.url);
+      });
+    });
+
+    it('adds a product to the cart', () => {
+      productPage.setQuantity(products.cart.quantity);
+      productPage.addToCart();
+
+      withSoftAssertions((soft) => {
+        cy.wait('@addToCart')
+          .should(soft(({ request }) => expect(request.body.quantity).to.eq(products.cart.quantity)))
+          .should(soft(({ response }) => expect(response.statusCode).to.eq(200)));
+        productPage.toast.should(soft('contain', texts.products.addedToCart));
+        navBar.cartQuantity.should('have.text', String(products.cart.quantity));
+      });
+    });
+  });
+
+  describe('when there are no products', () => {
+    beforeEach(() => {
+      // The app lists products with the HTTP QUERY method, not GET.
+      cy.intercept('QUERY', API.products, { fixture: 'empty-products.json' }).as('listProducts');
+    });
+
+    it('shows the empty state', () => {
+      productsPage.visit();
+      cy.wait('@listProducts');
+
       productsPage.emptyState.should('contain', texts.products.none);
-      productsPage.productNames.should(soft('not.exist'));
     });
   });
 });

@@ -20,7 +20,7 @@ If no path or more than one path is given, ask which spec to convert first.
 3. **Check the foundation.** If the spec needs a fixture, page object or data that does not exist, stop and propose it.
    Never edit the foundation.
 4. **Convert.** Write `playwright-after/tests/<name>.spec.ts` (`shop.cy.js` → `shop.spec.ts`).
-   Same describe and test names, same order, same intent. No locators, URLs or texts in the spec: use the page
+   Same describe blocks, hooks and test names, same order, same intent. No locators, URLs or texts in the spec: use the page
    objects (from the fixtures) and `data/`. If the file already exists, ask before overwriting it.
 5. **Verify.** From `playwright-after/`:
    - `npm run typecheck` and `npm run lint`
@@ -39,7 +39,8 @@ If no path or more than one path is given, ask which spec to convert first.
 ## Done when
 
 - Test names match the Cypress spec
-- Only one hard assertion per test; the others are `expect.soft`
+- Only one hard assertion per test, always last; the others are `expect.soft`
+- The scenario is in `beforeEach` or a fixture; the test body has only the action and the verification
 - No `waitForTimeout` and no CSS selectors for `data-test`
 - Type check, lint and `--repeat-each=3` pass
 - `playwright-reviewer` reports no blockers and no majors

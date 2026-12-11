@@ -42,8 +42,9 @@ Sources: docs.cypress.io "Best Practices", plus this project's own rules (marked
 | ID | Rule | Severity | Source |
 |---|---|---|---|
 | G1 | **Only one hard assertion per test**: the outcome of the behaviour. Every other check is soft. See "Counting hard assertions" | major | team rule; [S1], [S2] |
+| G13 | **The hard assertion comes last**: it is the final statement of the test, after every soft check. See "Test structure" | major | team rule; [S4] |
 | G2 | One behaviour per test. Split a test only when it checks two behaviours, never just to have fewer assertions | major | [S1], [S3] |
-| G3 | Arrange, Act, Assert can be read in that order. A multi-step journey may act again after a soft check | minor | [S4] |
+| G3 | **Scenario, action, verification**: the scenario is built in hooks (or fixtures), never in the test body. See "Test structure" | major | team rule; [S4], [S15], [S16] |
 | G4 | Isolated: a test sets its own starting state and never relies on another test | blocker | [S5] |
 | G5 | Deterministic: no sleeps, and no dependence on dates, random order or data other people can change | blocker | [S5], [S6] |
 | G6 | No logic in a test: no `if`, `switch`, loops or `try/catch`. A one-line filter that prepares the value to assert is fine | major | [S7] |
@@ -62,6 +63,46 @@ every `.should()`, `.and()` and `expect()`, so `.should('be.visible').and('conta
 These do **not** count: soft assertions, waits used only to synchronise, page-ready checks inside a page object,
 and guards inside hooks, fixtures or setup. An assertion about a value is never "only a wait".
 More than one hard assertion is G1. None at all is also G1.
+
+#### Test structure
+
+A test has three parts, in this order:
+
+1. **Scenario**, in `beforeEach` (or `beforeAll`, only when it is read-only and shared): `cy.login()`, the `visit()` that opens the starting page, `cy.intercept()`, aliases and data creation.
+   Tests that need different scenarios go in separate `describe` blocks, each with its own `beforeEach`.
+   A fixture counts as a hook.
+2. **Action**, in the test: only what the test name talks about. Code that only prepares a value for the action or the check (`cy.customer()`, a constant) may stay in the test.
+3. **Verification**, in the test: the soft checks first, then the one hard assertion. Last means the last statement inside `withSoftAssertions`, when the block ends the test.
+
+Not a G3 finding: opening the page when **that is the behaviour under test** (for example, "shows the empty state"),
+or a test with no scenario to build, such as a plain API call. Never move the action itself into a hook.
+
+```js
+// Bad: the scenario is in the test (G3), and the main check is not the last one (G13)
+it('validates required fields', () => {
+  loginPage.visit();
+  loginPage.submit();
+
+  withSoftAssertions((soft) => {
+    loginPage.emailError.should('contain', texts.login.emailRequired);
+    loginPage.passwordError.should(soft('contain', texts.login.passwordRequired));
+  });
+});
+
+// Good
+beforeEach(() => {
+  loginPage.visit();
+});
+
+it('validates required fields', () => {
+  loginPage.submit();
+
+  withSoftAssertions((soft) => {
+    loginPage.passwordError.should(soft('contain', texts.login.passwordRequired));
+    loginPage.emailError.should('contain', texts.login.emailRequired);
+  });
+});
+```
 
 ## Output
 
@@ -86,6 +127,8 @@ More than one hard assertion is G1. None at all is also G1.
 - [S12] Cypress, "Best Practices": https://docs.cypress.io/app/core-concepts/best-practices
 - [S13] Playwright, "Best Practices": https://playwright.dev/docs/best-practices
 - [S14] Playwright, "Assertions" (soft assertions): https://playwright.dev/docs/test-assertions
+- [S15] Playwright, "Writing tests" (using test hooks): https://playwright.dev/docs/writing-tests#using-test-hooks
+- [S16] Playwright, "Fixtures": https://playwright.dev/docs/test-fixtures
 
 **A known tension.** Cypress [S12] calls tiny single-assertion tests an anti-pattern in end-to-end tests, because
 each extra test pays for setup again. G1 does not ask for that: keep one behaviour and all its checks in one test,

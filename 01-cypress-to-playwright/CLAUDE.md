@@ -28,6 +28,10 @@ When asked to migrate or review a spec, follow these rules.
   - Playwright: `pages/` (Locators in the constructor + async actions, injected by `fixtures/test.ts`), `data/`.
 - **Only one hard assertion per test**: the outcome in the test's name. Every other check is soft
   (`expect.soft` in Playwright, `soft(...)` inside `withSoftAssertions` in Cypress). Do not split a test to get there.
+- **Every test is scenario, action, verification**, in that order:
+  - Scenario (login, opening the starting page, stubs, data) goes in `beforeEach` or a fixture, never in the test body.
+    Different scenarios: separate `describe` blocks, each with its own `beforeEach`. Use the same blocks in both suites.
+  - The test body has only the action, then the soft checks, then **the hard assertion, always last**.
 - One behaviour per test; no loops or conditionals in a test body.
 - Assertions live in specs; a page object only waits for its page to be ready.
 - Credentials come from the environment (`cy.env()`, `process.env`). No fallback value in the code.

@@ -7,7 +7,7 @@ description: Review changed Cypress or Playwright code with the QA reviewer agen
 
 1. **Find what changed.** Use the files you were given, or `git status --short` plus `git diff --name-only HEAD`.
    Both reviewers check the tool's best practices plus general test-automation rules (with sources),
-   including **only one hard assertion per test**.
+   including **only one hard assertion per test, always last**, and **scenario in hooks; action and verification in the test**.
 2. **Pick the reviewer:**
    - files under `cypress-before/` → `cypress-reviewer`
    - files under `playwright-after/` → `playwright-reviewer`
