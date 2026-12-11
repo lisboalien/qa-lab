@@ -401,7 +401,7 @@ What they found in this project:
 | 3. Same code, with the general rules added | 2 majors, 1 minor | 3 majors, 1 minor |
 | 4. After fixing round 3 | 1 major, 1 minor | approved, 1 minor |
 | 5. After fixing round 4 | approved, 1 minor | (not needed) |
-| 6. Same code, with the structure rules added | 2 majors | 2 majors |
+| 6. Same code, with the structure rules added | 3 majors | 2 majors |
 | 7. After fixing round 6 | 1 blocker | 1 blocker, 1 major |
 | 8. After fixing round 7 | approved, 1 minor | approved, 2 minors |
 
