@@ -1,0 +1,12 @@
+{
+  "name": "helpdesk-lite",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "A small support desk: sign in, list tickets, open a ticket, create a ticket",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "start": "node --env-file=.env src/server.js",
+    "test": "node --test"
+  }
+}
